@@ -1,0 +1,28 @@
+1. I don't believe so. Most of the points make sense and look great with the data we have. I extended predictions to 30 degrees and I'm not sure if mushrooms could grow that warm. Because of that, it could be argued that any points past 20 degrees are meaningless.
+
+2. I'm not sure I did but I wonder if thats what happened with the third graph I made. There was no line that appeared on that graph and I'm not sure why. https://tuos-bio-data-skills.github.io/intro-stats-book/non-linear-regression-in-R.html 
+
+3.  read.csv("../../Data/non_linear_relationship.csv")
+#I wrote this assuming all the packages were already loaded since we did this at the end of a lengthy assignment that already has a line to add packages. 
+Non_linear <- read.csv("../../Data/non_linear_relationship.csv")
+glimpse(Non_linear)
+
+ggplot(data = Non_linear, aes(x = predictor, y = response)) + 
+  geom_point()
+
+ggplot(Non_linear, aes(x = log(predictor), y = response)) +
+  geom_point() #Not much different from the first graph. Definitely exponential
+
+mod_log <- lm(log(response) ~ predictor, data = Non_linear) #Creates a logrythmic model of the data
+
+grid <- data.frame(
+  predictor = seq(min(Non_linear$predictor, na.rm = TRUE), max(Non_linear$predictor, na.rm = TRUE), length.out = 100)
+) #Creates the predictor sequence in a new object called grid. This will allow me to create the curved line that will fit the Non_linear data.
+
+grid$y_hat <- exp(predict(mod_log, newdata = grid)) #adds the y column to the grid df
+
+# Plot raw points and the fitted exponential curve
+ggplot(Non_linear, aes(x = predictor, y = response)) +
+  geom_point() +
+  geom_line(data = grid, aes(y = y_hat), color = "blue", linewidth = 1) +
+  theme_bw()
