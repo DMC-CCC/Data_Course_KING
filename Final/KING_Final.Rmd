@@ -1,0 +1,112 @@
+---
+title: "Data Analysis Final 2026 - Dakota King"
+subtitle: "Can previous weather data predict the future?"
+output: 
+  html_document:
+    code_folding: hide
+date: "2026-12-03"
+
+---
+
+```{r setup, warning= FALSE, message= FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(ggplot2)
+library(tidyverse)
+library(knitr)
+```
+# Introduction
+
+I'm so tired of these warm winters and the quick descent into a worsening drought year after year. I want to analyze if Utah's summer weather data can predict how the weather and snowfall of the corresponding winter will be. Living through it year after year, it feels random and spastic but if we look at the big picture of weather data, is there a correlation we can see? Is there an overall pattern that can be used to predict how the following winter will be? This information could help us know when we need to be aggressive about water conservation and when it's ok to water your lawn all summer. 
+
+```{r Introduction, echo=FALSE, out.width="80%", fig.align="center"}
+knitr::include_graphics("usdm-pct-area-20000104-20250902-conus.png")
+```
+
+# Methods and Results
+```{r Methods}
+
+```
+
+I collected the NOWData for daily averages in the SLC area for the summer months, June, July, and August (3 hottest months) from 2015 - 2025 using the [National Weather Service](https://www.weather.gov/wrh/climate?wfo=slc) database. I also collected the corresponding daily averages of the winter months, December, January, and February from 2015 - 2026 (since the corresponding winter months of summer '25 wrap into '26). I will also add a third variable to this data and that is daily snow fall during those winter months since I want to see if we can predict snowfall from summer data. This observation period will create a combined total of over 3,000 data points and I will use different models and statistics to see if there's any significant correlation in the data for the last 10 years that can be used to predict winters to come. Here's a peak at the [data set](https://github.com/ExploreWithCode/rickroll). 
+
+```{r Getting the data ready, warning= FALSE, message= FALSE}
+#All the code that I used to clean, reclassify, and organize the data so it was ready to create models.
+Avg_Temp <- read.csv("Temp_Data.csv", na = c( "-", "M"))
+#str(Avg_Temp)
+Avg_Temp <- Avg_Temp %>%
+  mutate(across(where(is.character), as.factor))
+Avg_Temp <- Avg_Temp %>%
+  mutate(across(where(is.numeric), as.factor))
+#str(Avg_Temp)
+tidy_temp <- Avg_Temp %>%
+  pivot_longer(
+    cols = c("June_15",	"July_15",	"Aug_15",	"Dec_15",	"Jan_16",	"Feb_16",	"June_16",	"July_16",	"Aug_16",	"Dec_16",	"Jan_17",	"Feb_17",	"June_17",	"July_17",	"Aug_17",	"Dec_17",	"Jan_18",	"Feb_18",	"June_18",	"July_18",	"Aug_18",	"Dec_18",	"Jan_19",	"Feb_19",	"June_19",	"July_19",	"Aug_19",	"Dec_19",	"Jan_20",	"Feb_20",	"June_20",	"July_20",	"Aug_20",	"Dec_20",	"Jan_21",	"Feb_21",	"June_21",	"July_21",	"Aug_21",	"Dec_21",	"Jan_22",	"Feb_22",	"June_22",	"July_22",	"Aug_22",	"Dec_22",	"Jan_23",	"Feb_23",	"June_23",	"July_23",	"Aug_23",	"Dec_23",	"Jan_24",	"Feb_24",	"June_24",	"July_24",	"Aug_24",	"Dec_24",	"Jan_25",	"Feb_25",	"June_25",	"July_25",	"Aug_25",	"Dec_25",	"Jan_26",	"Feb_26"), 
+    names_to = "Month",
+    values_to = "Avg_Temp"
+)
+Avg_Snow <- read.csv("Snow_Data.csv", na = c("-", "T"))
+#str(Avg_Snow)
+Avg_Snow <- Avg_Snow %>%
+  mutate(across(where(is.numeric), as.factor))
+#str(Avg_Snow)
+tidy_snow <- Avg_Snow %>%
+  pivot_longer(
+    cols = c("Dec_15","Jan_16",	"Feb_16","Dec_16","Jan_17",	"Feb_17","Dec_17","Jan_18",	"Feb_18","Dec_18",	"Jan_19",	"Feb_19","Dec_19",	"Jan_20",	"Feb_20", "Dec_20",	"Jan_21",	"Feb_21","Dec_21",	"Jan_22",	"Feb_22","Dec_22",	"Jan_23",	"Feb_23","Dec_23",	"Jan_24",	"Feb_24","Dec_24",	"Jan_25",	"Feb_25","Dec_25",	"Jan_26",	"Feb_26"), 
+    names_to = "Month", 
+    values_to = "Avg_Snow"
+  )
+#I got all the temperature data into one object but I need to separate them into summer and winter to create the models so I'll do that now. 
+s_tidy <- tidy_temp %>% filter(Month %in% c("June_15","July_15",	"Aug_15","June_16",	"July_16",	"Aug_16","June_17",	"July_17",	"Aug_17","June_18",	"July_18",	"Aug_18","June_19",	"July_19",	"Aug_19","June_20",	"July_20",	"Aug_20","June_21",	"July_21",	"Aug_21", "June_22",	"July_22",	"Aug_22","June_23",	"July_23",	"Aug_23","June_24",	"July_24",	"Aug_24","June_25",	"July_25",	"Aug_25")) %>%
+  rename(Summer = Month, s_temp = Avg_Temp)
+w_tidy <- tidy_temp %>% filter(Month %in% c("Dec_15","Jan_16",	"Feb_16","Dec_16","Jan_17",	"Feb_17","Dec_17","Jan_18",	"Feb_18","Dec_18",	"Jan_19",	"Feb_19","Dec_19",	"Jan_20",	"Feb_20", "Dec_20",	"Jan_21",	"Feb_21","Dec_21",	"Jan_22",	"Feb_22","Dec_22",	"Jan_23",	"Feb_23","Dec_23",	"Jan_24",	"Feb_24","Dec_24",	"Jan_25",	"Feb_25","Dec_25",	"Jan_26",	"Feb_26")) %>% 
+  rename(Winter = Month, w_temp = Avg_Temp)
+#now they need to become one object again
+tidy_temp2 <- bind_cols(s_tidy, w_tidy)
+#str(tidy_temp2)
+tidy_temp2 <- tidy_temp2 %>%
+  mutate(across(where(is.factor), as.numeric))
+```
+### Model 1
+Do summer temperatures predict winter temperatures? 
+```{r Summer and Winter Model}
+mod_s_w <- lm(w_temp ~ s_temp, data = tidy_temp2)
+summary(mod_s_w)
+```
+### Model 2
+Do summer temperatures predict snowfall?
+```{r Summer and Snowfall Model, warning= FALSE}
+#gotta smash the snowfall data with the rest of the temperature data 
+temp_snow <- bind_cols(tidy_temp2, tidy_snow)
+#str(temp_snow)
+temp_snow <- temp_snow %>%
+  mutate(Avg_Snow = as.numeric(Avg_Snow))
+mod_s_sf <- lm(Avg_Snow ~ s_temp, data = temp_snow)
+summary(mod_s_sf)
+```
+### Model 3
+Can summer and winter temperatures combined predict snowfall?
+```{r Summer and Winter temp with Snowfall, warning = FALSE}
+mod_s_w_sf <- lm(Avg_Snow ~ s_temp + w_temp, data = temp_snow)
+summary(mod_s_w_sf)
+```
+# Discussion
+
+Model 1 does not show any significant correlation between summer and winter temperatures (p = 0.09154). The R-squared value tells us that model 1 says that only 0.29% of summer temps correlate to winter temps. 
+```{r Side eye, echo=FALSE, out.width="40%", fig.align="right"}
+knitr::include_graphics("side eye.png")
+```
+Model 2 has an even weaker correlation between summer temperatures and winter snowfall (p = 0.452). The R-squared value tells us that model 2 says only 0.07% of snowfall correlates to summer temps. 
+```{r This is fine, echo=FALSE, out.width="70%", fig.align="left"}
+knitr::include_graphics("this is fine.png")
+```
+Model 3 does not show any significant correlation between snowfall with summer and winter temperatures combined (p = 0.136). The R-squared values tells us that model 3 says only 0.4% of snowfall correlates with combine winter and summer temps. 
+```{r Thumbs up cat, echo=FALSE, out.width="50%", fig.align="center"}
+knitr::include_graphics("Thumbs_Up_Crying_Cat.png")
+```
+
+# Conclusion
+```{r Conclusion}
+
+```
+
+I will admit that I'm a little sad that none of the models showed a significant correlation. It is possible that with more manipulation and different groupings within the data would result in better models but with the current data, all I can prove is that we are living in chaos. Utah does whatever it wants to and we are just along for the ride. I think the next great step would be to scale the data and predictive models from 10 years to 100 years. Even better would be to include all known data from the NWS data base which dates back to 1874-06-03. That would give approximately 150 years of data to use for predictive models. But alas, I am tired and the semester has come to and end so this is where this journey ends for now. 
